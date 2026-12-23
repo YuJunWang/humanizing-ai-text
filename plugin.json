@@ -1,7 +1,7 @@
 {
   "name": "humanizing-ai-text",
-  "version": "1.0.0",
-  "description": "去 AI 化與動態語氣光譜調控的全域改寫技能 (支援 ADHD 友善與繁中在地化)",
+  "version": "2.0.0",
+  "description": "繁體中文去 AI 化、敘事結構解構、台灣在地化與 ADHD 友善動態光譜改寫技能（含確定性文本稽核腳本）",
   "author": "Yu-Jun Wang",
   "license": "MIT",
   "tags": [
@@ -9,6 +9,8 @@
     "humanizer",
     "taiwan-localization",
     "adhd-friendly",
-    "spectrum"
+    "spectrum",
+    "writing-audit",
+    "zh-tw"
   ]
 }

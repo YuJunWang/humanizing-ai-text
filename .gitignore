@@ -13,3 +13,8 @@ Desktop.ini
 node_modules/
 npm-debug.log*
 *.log
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/

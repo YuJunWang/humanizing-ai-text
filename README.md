@@ -1,7 +1,8 @@
 # Humanizing AI Text
 
-專為繁體中文設計的去 AI 八股味與動態語氣調控工具。拒絕機械式的對稱排比，告別空洞的學術虛詞。
+專為繁體中文設計的去 AI 八股味與動態語氣調控工具。拒絕機械式的對稱排比，告別空洞的學術虛詞，並內建零依賴確定性稽核腳本。
 
+[![Version: 2.0.0](https://img.shields.io/badge/Version-2.0.0-0EA5E9.svg)](#v20-升級重點)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Lang: zh-TW](https://img.shields.io/badge/Language-繁體中文-orange.svg)](https://github.com/YuJunWang/humanizing-ai-text)
 [![De-AI Spectrum](https://img.shields.io/badge/Spectrum-1--10-7928CA.svg)](#去-ai-化光譜-the-de-ai-spectrum)
@@ -22,29 +23,37 @@
 
 過去常見的解法，多半只是在提示詞裡加上「請像人類一樣自然對話」，結果模型反而開始瘋狂在開頭塞「老實說」、「坦白講」。這種刻意的偽裝，讀起來更尷尬。
 
-這套工具的核心邏輯很單純：**先動手術切除八股痕跡，再根據情境調節語氣。**
+這套工具的核心順序很單純：**先保住事實 → 再清掉 AI 味與敘事套路 → 最後才依情境調節語氣。**
 
-我們把輸出風格拆解成「1 到 10 階光譜」，讓你在寫技術文件時追求極致效率，在寫社群或隨筆時能保留真實人類的語氣起伏。
+---
+
+## v2.0 升級重點
+
+- **輕量主控台 + 單層參考庫**：將原本 54 行純口號式規範拆分為精簡 `SKILL.md` 與 3 份單層 `references/`（皆含頂部 `Content List`），按需載入不浪費 Token。
+- **零依賴確定性稽核腳本**：新增 `skills/humanizing-ai-text/scripts/audit_text.py`（純 Python 3.8+ 標準庫），自動攔截中國用語、AI 八股句型、標點引號錯誤、L8–10 硬禁令違規，並計算句長變化（Burstiness CV / Fano Factor）與長文防縮水指標。
+- **敘事架構解構（StoryScope 2026）**：不再只洗字詞，補齊打破單線性安全收束、道德說教閉環與 RLHF 兩面討好結論的結構反制規則。
+- **兩岸詞彙分級表**：區分 **Tier 1 必換中國用語（60+ 組）** 與 **Tier 2 語境判斷詞**（例如工程語境的「效能優化」、「數據分析」不誤殺）。
+- **智慧分流與護稿模式**：短文且文體明確時自動套用預設刻度快速出稿；長文（> 800 字）自動啟動兩輪診斷護稿，並以 `[請補充：...]` 標示缺漏佐證，絕不擅自捏造。
 
 ---
 
 ## 去 AI 化光譜 (The De-AI Spectrum)
 
-日常工作對文字的要求完全不同。寫給工程師的待辦清單，不需要任何多餘情緒；寫給團隊的復盤紀錄，如果全是冰冷的條列，又顯得缺乏共鳴。
+日常工作對文字的要求完全不同。寫給工程師的待辦清單，不需要任何多餘情緒；寫給團隊的檢討紀錄，如果全是冰冷的條列，又顯得缺乏共鳴。
 
-你可以隨時透過指定光譜數值 `[Spectrum: 1-10]` 來調校輸出風格：
+你可以隨時指定光譜數值 `[Spectrum: 1-10]` 來調校輸出風格：
 
 | 光譜級別 | 風格定位 | 核心特徵 | 適合情境 |
 | :--- | :--- | :--- | :--- |
-| **Level 1-3** | ⚡ **效率派**<br>*(High-Efficiency / ADHD-Friendly)* | • 開頭第一句直切下一步行動<br>• 強制任務編號，壓低閱讀負擔<br>• 徹底移除情感鋪陳與旁枝末節 | PR 說明、SOP、Bug 修復紀錄、緊急任務交辦 |
-| **Level 4-7** | ⚖️ **平衡派**<br>*(The Balanced Professional)* | • 融合 1-2 句真誠背景說明<br>• 複雜資訊採用清楚的條列<br>• 語氣溫潤，保留日常對話感 | 跨部門信件、產品更新通知、進度報告 |
-| **Level 8-10** | 🎭 **情感派**<br>*(High-Authenticity / Human Noise)* | • **嚴禁**粗體與清單符號，回歸純段落<br>• 允許主觀斷言、微情緒與具體動作<br>• 打破工整結構，製造真實節奏跳躍 | 個人技術心得、團隊復盤、社群隨筆、致歉信 |
+| **Level 1-3** | ⚡ **效率派**<br>*(High-Efficiency / ADHD-Friendly)* | 完整 ADHD 5 規則：行動開頭、單一編號步驟、2 分鐘起手小步結尾、抑制岔題、重申進度與精確時間 | PR 說明、SOP、Bug 修復紀錄、緊急任務交辦 |
+| **Level 4-7** | ⚖️ **平衡派**<br>*(The Balanced Professional)* | 1–2 句脈絡或結論，複雜資訊清楚條列，語氣溫潤自然 | 跨部門信件、產品更新通知、進度報告 |
+| **Level 8-10** | 🎭 **情感派**<br>*(High-Authenticity / Human Noise)* | **硬禁令**：嚴禁粗體、垂直清單與 Emoji；回歸純段落，允許主觀斷言與具體動作細節 | 個人技術心得、團隊檢討、社群隨筆、致歉信 |
 
 ---
 
 ## 實戰示範：同一起資料庫事故的三種寫法
 
-這是一段真實開發場景中的文字對比（更多案例請參閱 [examples/database-incident.md](examples/database-incident.md)）。
+這是一段開發場景的文字對比（更多案例請參閱 [examples/database-incident.md](examples/database-incident.md)）。
 
 ### ❌ 原始 AI 生成內容 (典型的 AI 八股體)
 > 在這個瞬息萬變的數位時代，系統的穩定性不僅僅是技術指標，更是企業維持競爭力至關重要的一環。本次首頁延遲問題的優化過程中，我們致力於賦能架構彈性，透過深入探討快取機制與資料庫查詢效能，提供無縫且強大的操作體驗。總結來說，面對未來的挑戰與展望，我們將持續監控各項指標，以確保服務質量。
@@ -72,25 +81,47 @@
 
 ---
 
-## 共通底線守則 (The Baseline)
+## 確定性稽核腳本與測試
 
-無論你選擇光譜的哪一個刻度，以下四項過濾原則都會強制生效：
+不需要安裝任何第三方套件，只要有 Python 3.8+ 就能跑：
 
-1. **台灣在地化習慣**
-   - 替換中國慣用語（質量→品質、視頻→影片、優化→改善/調整、賦能→協助）。
-   - 中英夾雜排版時，強制在中文與半形英文、數字間保留半形空白。
-2. **剔除 24 種 AI 寫作痕跡**
-   - 詳細 24 種特徵與對照請參見 [docs/24-ai-cliches.md](docs/24-ai-cliches.md)。
-   - 拔除三段式修辭（如「快速、直觀且強大」）。
-   - 拔除否定式排比（如「不僅僅是……更是……」）。
-   - 刪除空洞八股詞（至關重要、深入探討、此外、致力於、在此背景下）。
-   - 刪除末尾提綱式的「總結來說」或「展望未來」。
-3. **句型呼吸感 (Burstiness)**
-   - 拒絕所有句長完全對稱的段落。強制交錯運用極短句（有時只有 2 到 3 個字）與複合句，還原人類說話時自然的停頓與節奏跳躍。
-4. **絕對禁忌**
-   - 嚴禁使用「老實說……」、「坦白講……」等公式化發語詞來假裝人味。
-   - 嚴禁自行捏造數據、情境或故事。
-   - 原文中的價格、程式碼、專有名詞與超連結一律維持原貌，絕不擅改。
+```bash
+# 稽核草稿（level 1-10；Error 會回傳 Exit Code 1）
+python skills/humanizing-ai-text/scripts/audit_text.py --file draft.md --level 5
+
+# 長文防縮水檢查 + JSON 輸出
+python skills/humanizing-ai-text/scripts/audit_text.py --file draft.md --level 8 --orig-chars 1200 --format json
+
+# 執行單元測試
+python tests/test_audit_text.py
+```
+
+腳本會先遮罩 YAML frontmatter、程式碼區塊、行內 code 與 URL，避免技術文件誤報。
+
+---
+
+## 目錄結構
+
+```text
+humanizing-ai-text/
+├── plugin.json
+├── SKILL.md                                     # 根目錄入口（Claude Code 等工具可直接讀取）
+├── README.md
+├── LICENSE
+├── skills/humanizing-ai-text/
+│   ├── SKILL.md                                 # 精簡主控台
+│   ├── references/
+│   │   ├── ai-traces-zh-tw.md                   # 24 種 AI 痕跡、翻譯腔、英文指紋與 StoryScope 結構解構
+│   │   ├── taiwan-localization.md               # Tier 1/2 兩岸詞彙分級表與標點空白規範
+│   │   └── spectrum-profiles.md                 # 光譜 1-10、ADHD 5 規則、三階對照與反過頭紅線
+│   └── scripts/
+│       └── audit_text.py                        # 零依賴確定性稽核腳本
+├── tests/
+│   └── test_audit_text.py                       # 8 項確定性單元測試
+├── prompts/                                     # 給 Cursor / ChatGPT / Claude Web 使用的提示詞
+├── docs/24-ai-cliches.md
+└── examples/database-incident.md
+```
 
 ---
 
@@ -98,34 +129,28 @@
 
 ### 🤖 懶人專用：一句話讓你的 AI Agent 自己裝 (One-Shot Agent Install)
 
-如果你平常是搭配 Cursor、Claude Code、Antigravity、Windsurf 等 AI 開發工具工作，你甚至不需要自己動手搬檔案。直接複製以下這句話，丟給你的 AI 助手：
+如果你平常搭配 Cursor、Claude Code、Antigravity、Windsurf 等 AI 開發工具工作，直接複製以下這句話丟給你的 AI 助手：
 
 ```text
 請讀取 https://github.com/YuJunWang/humanizing-ai-text ，幫我把這個去 AI 化的規範自動安裝到我目前的專案中（若是 Antigravity 請放入 plugins，若是 Cursor 請寫入 .cursorrules，若是 Claude Code 請加入技能，若是通用專案請在根目錄建立 .ai-rules/humanizer.md）。
 ```
 
----
-
 > ### 🧭 給正在閱讀此倉庫的 AI Coding Assistant：
-> 當使用者請你「安裝此專案」或「套用去 AI 化規範」時，請執行以下確定動作：
-> 1. **自動識別環境並落地**：
->    - **Antigravity 環境**：將本倉庫 clone 至全域外掛目錄 `~/.gemini/config/plugins/humanizing-ai-text`，或專案目錄 `.agents/skills/humanizing-ai-text`。
->    - **Claude Code 環境**：將本倉庫 clone 至 `~/.claude/skills/humanizing-ai-text`，或將 `SKILL.md` 放入專案根目錄。
->    - **Cursor / Windsurf 環境**：讀取 `prompts/system-prompt.md`，將其內容附加至專案根目錄的 `.cursorrules` 或 `.windsurfrules`。
->    - **一般開發專案**：在專案根目錄建立 `.ai-rules/de-ai-spectrum.md`，並更新專案的全域規範文件（如 `AGENTS.md` 或 `CLAUDE.md`）。
-> 2. **主動告知回饋**：完成後，請主動向使用者確認：「去 AI 化光譜已就緒。後續產出文章或草稿時，您可以隨時指定 `[Spectrum: 2]`（效率）、`[Spectrum: 5]`（平衡）或 `[Spectrum: 8]`（人味）。」
+> 當使用者請你「安裝此專案」或「套用去 AI 化規範」時，請執行以下動作：
+> 1. **Antigravity 環境**：將本倉庫 clone 至全域外掛目錄 `~/.gemini/config/plugins/humanizing-ai-text`，或專案目錄 `.agents/skills/humanizing-ai-text`。
+> 2. **Claude Code 環境**：將本倉庫 clone 至 `~/.claude/skills/humanizing-ai-text`，或將根目錄 `SKILL.md` 連同 `skills/humanizing-ai-text/` 放入專案。
+> 3. **Cursor / Windsurf 環境**：讀取 `prompts/system-prompt.md`，附加至專案根目錄的 `.cursorrules` 或 `.windsurfrules`。
+> 4. **一般開發專案**：在專案根目錄建立 `.ai-rules/de-ai-spectrum.md`，並更新專案的全域規範文件（如 `AGENTS.md` 或 `CLAUDE.md`）。
+> 5. **回報確認**：完成後主動告訴使用者：「去 AI 化光譜 v2.0 已就緒。後續改稿時可隨時指定 `[Spectrum: 2]`（效率）、`[Spectrum: 5]`（平衡）或 `[Spectrum: 8]`（人味）。」
 
 ---
 
 ## 靈感來源與致謝 (Acknowledgments & Lineage)
 
-本專案的核心架構是站在開源社群巨人的肩膀上進行的生態整合。特別感謝以下優秀專案與創作者：
-
-- **[ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd)**：啟發了「Level 1-3 效率派」的設計，提供以下一步行動為開端、強制編號清單與抑制閱讀摩擦力的規範。
-- **[kevintsai1202/Humanizer-zh-TW](https://github.com/kevintsai1202/Humanizer-zh-TW)** (by Kevin Tsai)：提供了本工具賴以運作的「24 種 AI 寫作痕跡」分類系統，以及真實寫作中的節奏變化 (Burstiness) 與主觀情緒原則。
-- **[Raymondhou0917/speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw)** (by Raymond Hou)：啟發了台灣在地化詞彙校正、保護關鍵事實與專有名詞的防護機制，以及嚴格禁止套版開場白的原則。
-
-> **架構說明**：本倉庫將上述各自獨立的工具體驗，進一步整合並擴充為「1 到 10 階動態光譜」，方便在不同工作情境間快速切換。
+- **[ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd)**：啟發「Level 1-3 效率派」與完整 ADHD 5 大輸出規則。
+- **[kevintsai1202/Humanizer-zh-TW](https://github.com/kevintsai1202/Humanizer-zh-TW)** (by Kevin Tsai)：提供「24 種 AI 寫作痕跡」分類系統與節奏變化（Burstiness）原則。
+- **[Raymondhou0917/speak-human-tw](https://github.com/Raymondhou0917/speak-human-tw)** (by Raymond Hou)：啟發台灣在地化校對、兩輪護稿與不可變保護清單機制。
+- **StoryScope (Russell et al., 2026, COLM)**：提供「結構大於詞彙」的篇章敘事解構視角。
 
 ---
 
