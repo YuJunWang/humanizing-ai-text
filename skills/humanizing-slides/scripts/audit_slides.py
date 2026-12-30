@@ -36,6 +36,8 @@ RULES: dict[str, str] = {
     "title_length": "標題過長",
     "title_form": "標題是長句",
     "page_name_variants": "同類頁面的頁名不一致",
+    "over_explained": "疑似多餘的解釋",
+    "long_line": "單行文字過長",
     "slide_chars": "畫面字數偏多",
     "empty_notes": "講者備忘是空的",
     "unread_content": "腳本讀不到的內容",
@@ -48,7 +50,7 @@ RULES: dict[str, str] = {
 # Caveats that change what a claim means. Longer terms first so they win over substrings.
 QUALIFIER_RE = re.compile(
     r"國外(?:資料|參照|案例|數據)|海外(?:資料|案例)|推估|預估|估計|估算|概估|初估|試算|模擬|假設"
-    r"|暫定|規劃中|進行中|改善中|下一步|目標值|業者自述|自述"
+    r"|暫定|規劃中|進行中|改善中|(?<!\d / )(?<!\d/)下一步|目標值|業者自述|自述"
     r"|不含|未含|不包含|不計|未計入|扣除"
     r"|尚未|尚待|仍待|待(?:檢核|細檢|確認|查證|核對|核定|驗證|補|定)"
     r"|示意|僅供|約(?=\s*\d)|至少|最多|上限|下限|視[^，。；\n]{1,12}?(?:而定|決定)"
@@ -60,6 +62,15 @@ SOURCE_RE = re.compile(
     r"^[（(＊*※\s]*(?:資料來源|圖片來源|來源|出處|註|備註|附註|底圖|圖說|圖[:：]|Source|Note)|示意圖",
     re.IGNORECASE,
 )
+# Wording that often explains what the page already shows. A hit is a question, not a verdict.
+OVER_EXPLAINED: list[tuple[str, re.Pattern[str]]] = [
+    ("簡報自我說明", re.compile(r"本頁|本簡報|後面幾頁|上一頁|下一頁|以下(?:依|將|列出|說明)|如下所示|另有[^，。\n]{1,8}(?:附錄|附件|收錄)|(?:收錄|彙整)於")),
+    ("換句話再說一次", re.compile(r"也就是|換句話說|簡單來說|簡單說|意思是|等於是說")),
+    ("反駁沒人提的誤解", re.compile(r"不是[^。\n]{1,24}?而是|不只是?|不僅")),
+    ("比喻", re.compile(r"就像|如同|彷彿|是[^，。；\n]{0,10}(?:大腦|心臟|靈魂|基石|橋樑|引擎|鑰匙|雙手)")),
+    ("湊排比", re.compile(r"更[^、，。\n]{1,5}、更[^、，。\n]{1,5}")),
+    ("補一句好處", re.compile(r"[，,；](?:讓|使|進而|從而|藉此|就能|就不會)[^，。；\n]{3,}")),
+]
 SKIP_PLACEHOLDERS = {"sldNum", "ftr", "dt", "hdr"}
 TITLE_PLACEHOLDERS = {"title", "ctrTitle"}
 
@@ -402,6 +413,26 @@ def _title_shape(slide: Slide, max_title: float) -> list[dict[str, Any]]:
     return out
 
 
+def _wordy_lines(slide: Slide, max_line: float) -> list[dict[str, Any]]:
+    if slide.kind != "content":
+        return []
+    out = []
+    for box in slide.boxes:
+        if box is slide.title or SOURCE_RE.search(box.text):
+            continue
+        for line in (part.strip() for part in box.text.split("\n")):
+            kinds = [kind for kind, pattern in OVER_EXPLAINED if pattern.search(line)]
+            if kinds:
+                kind = "、".join(kinds)
+                keep = _protected(line)
+                hint = f"；內含 {'、'.join(keep)}，刪改時要留著" if keep else ""
+                out.append(_warning("over_explained", slide.page, line, f"{kind}：「{line}」{hint}", kind=kind, protected=keep))
+            width = _width(line)
+            if width > max_line:
+                out.append(_warning("long_line", slide.page, line, f"單行約 {width:g} 字，超過 {max_line:g} 字：「{line}」"))
+    return out
+
+
 def _page_names(slides: list[Slide]) -> list[dict[str, Any]]:
     """Pages of the same kind should share one name, e.g. every case page is 「參考案例」."""
     names: dict[str, list[Slide]] = {}
@@ -434,11 +465,12 @@ def _page_names(slides: list[Slide]) -> list[dict[str, Any]]:
     return out
 
 
-def audit_deck(slides: list[Slide], max_chars: int = 400, max_title: float = 20) -> list[dict[str, Any]]:
+def audit_deck(slides: list[Slide], max_chars: int = 400, max_title: float = 20, max_line: float = 40) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for s in slides:
         out += _title_layers(s)
         out += _title_shape(s, max_title)
+        out += _wordy_lines(s, max_line)
         if s.chars > max_chars:
             out.append(_warning("slide_chars", s.page, f"{s.chars} 字", f"畫面文字 {s.chars} 字，超過 {max_chars} 字"))
         if not s.notes:
@@ -583,6 +615,7 @@ def main() -> int:
     parser.add_argument("--disable", default="", help="Comma-separated rule names to turn off")
     parser.add_argument("--max-chars", type=int, default=400, help="On-screen characters per slide (default: 400)")
     parser.add_argument("--max-title", type=float, default=20, help="Title length in full-width characters (default: 20)")
+    parser.add_argument("--max-line", type=float, default=40, help="Length of one line of body text in full-width characters (default: 40)")
     args = parser.parse_args()
 
     disabled = [r.strip() for r in args.disable.split(",") if r.strip()]
@@ -595,7 +628,7 @@ def main() -> int:
 
     try:
         slides = read_deck(args.file)
-        warnings = audit_deck(slides, args.max_chars, args.max_title)
+        warnings = audit_deck(slides, args.max_chars, args.max_title, args.max_line)
         if args.before:
             warnings += compare_decks(read_deck(args.before), slides)
     except (OSError, zipfile.BadZipFile, KeyError, ET.ParseError) as exc:

@@ -355,6 +355,53 @@ def test_compare_stays_readable(tmp: Path) -> None:
     assert not hits(d, "lost_qualifier") and not hits(d, "lost_number"), d["warnings"]
 
 
+def test_over_explained_wording_is_listed(tmp: Path) -> None:
+    """AI drafts explain the deck, the label and the benefit again; list them so a person can cut them."""
+    cases = {
+        "簡報自我說明": "本頁先說明目前的狀況，後面幾頁再提出做法",
+        "換句話再說一次": "尖峰缺車，也就是走到站點沒有車可借",
+        "反駁沒人提的誤解": "這不是為了監督同仁，而是為了改善流程",
+        "比喻": "調度中心就像整個系統的大腦",
+        "湊排比": "補車路線更快、更準、更省力",
+        "補一句好處": "系統排出補車路線，讓每一次出發都更從容",
+    }
+    page = content("調度", *(box(0.05, 0.6 + i * 0.03, 0.4, 0.02, t, 13) for i, t in enumerate(cases.values())))
+    d = audit(make_pptx(tmp / "over.pptx", [COVER, page]))
+    found = {w["kind"]: w["match"] for w in d["warnings"] if w["rule"] == "over_explained"}
+    assert found == cases, found
+
+
+def test_needed_explanation_is_not_flagged(tmp: Path) -> None:
+    """Steps, limits and plain facts are content. Flagging them would push people to delete safety notes."""
+    page = content(
+        "電池更換",
+        box(0.05, 0.60, 0.4, 0.02, "關閉電源後靜置 10 分鐘，再打開電池蓋", 13),
+        box(0.05, 0.64, 0.4, 0.02, "電量低於 90% 退回充電站", 13),
+        box(0.05, 0.68, 0.4, 0.02, "每月 52 萬元，不含維修人力", 13),
+        box(0.05, 0.72, 0.4, 0.02, "讓座區共 12 席", 13),
+        box(0.05, 0.76, 0.4, 0.02, "開機確認電量高於 90%，才能放回站點", 13),
+    )
+    d = audit(make_pptx(tmp / "needed.pptx", [COVER, page]))
+    assert not hits(d, "over_explained") and not hits(d, "long_line"), d["warnings"]
+
+
+def test_long_line(tmp: Path) -> None:
+    long = "尖峰時段缺車的站點分布在港區與車站周邊，調度員每兩小時巡一次，遇到大型活動再加派一班人力支援"
+    page = content("調度", box(0.05, 0.6, 0.4, 0.1, "港區 41 站\n" + long, 13), box(0.05, 0.92, 0.8, 0.03, "來源：" + long, 9))
+    d = audit(make_pptx(tmp / "long.pptx", [COVER, page]))
+    assert hits(d, "long_line") == [(2, long)], d["warnings"]
+
+
+def test_next_step_label_is_protected_but_chapter_name_is_not(tmp: Path) -> None:
+    """Dropping a "next step" label makes planned work read as done. A numbered chapter name claims nothing."""
+    def deck(name: str, *texts: str) -> Path:
+        return make_pptx(tmp / name, [COVER, content("後續工作", *(box(0.05, 0.6 + i * 0.05, 0.4, 0.03, t, 13) for i, t in enumerate(texts)))])
+    after = deck("next_after.pptx", "擴大到全部分館")
+    chapter = audit(after, "--before", str(deck("next_chapter.pptx", "05 / 下一步", "擴大到全部分館")))
+    label = audit(after, "--before", str(deck("next_label.pptx", "下一步", "擴大到全部分館")))
+    assert not hits(chapter, "lost_qualifier"), chapter["warnings"]
+    assert hits(label, "lost_qualifier") == [(2, "下一步")], label["warnings"]
+
 def test_text_report_and_bad_input(tmp: Path) -> None:
     page = content("三處試辦", box(0.05, 0.05, 0.50, 0.04, "04 / 試辦成果", 11))
     rc, out, _ = run("--file", str(make_pptx(tmp / "text.pptx", [COVER, page])))
