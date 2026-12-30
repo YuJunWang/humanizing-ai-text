@@ -2,7 +2,7 @@
 
 專為繁體中文設計的去 AI 八股味與動態語氣調控工具。拒絕機械式的對稱排比，告別空洞的學術虛詞，並內建零依賴確定性稽核腳本。
 
-[![Version: 2.0.0](https://img.shields.io/badge/Version-2.0.0-0EA5E9.svg)](#v20-升級重點)
+[![Version: 2.1.0](https://img.shields.io/badge/Version-2.1.0-0EA5E9.svg)](#v21-新增簡報去-ai-化)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Lang: zh-TW](https://img.shields.io/badge/Language-繁體中文-orange.svg)](https://github.com/YuJunWang/humanizing-ai-text)
 [![De-AI Spectrum](https://img.shields.io/badge/Spectrum-1--10-7928CA.svg)](#去-ai-化光譜-the-de-ai-spectrum)
@@ -24,6 +24,23 @@
 過去常見的解法，多半只是在提示詞裡加上「請像人類一樣自然對話」，結果模型反而開始瘋狂在開頭塞「老實說」、「坦白講」。這種刻意的偽裝，讀起來更尷尬。
 
 這套工具的核心順序很單純：**先保住事實 → 再清掉 AI 味與敘事套路 → 最後才依情境調節語氣。**
+
+---
+
+## v2.1 新增：簡報去 AI 化
+
+文章和簡報的問題不一樣。文章多半是用詞和語氣；簡報多半是結構：同一頁疊了章節小標、標題、副標和總結句，每一層都在說同一件事。
+
+所以 v2.1 新增並列的 skill `humanizing-slides`，原有的 `humanizing-ai-text` 不變：
+
+| 要處理的文字 | 用哪一個 |
+| :--- | :--- |
+| 簡報畫面上的字、簡報大綱 | `humanizing-slides` |
+| 講者備忘、文章、信件、README | `humanizing-ai-text` |
+
+- **規則有出處，也可以關掉**：整理自一家事務所的審稿習慣，不是所有簡報的通則。用 `--disable` 可以關掉個別規則。
+- **限定條件優先於精簡**：「推估」「不含某項」「尚未核定」這類字，改完一定要找得到。腳本會比對改稿前後，列出消失的限定詞與新出現的數字。
+- **只提醒，不判失敗**：腳本依位置和字級推測副標、總結句，會有誤判，最後由人決定。
 
 ---
 
@@ -102,11 +119,18 @@ python skills/humanizing-ai-text/scripts/audit_text.py --file draft.md --level 5
 # 長文防縮水檢查 + JSON 輸出
 python skills/humanizing-ai-text/scripts/audit_text.py --file draft.md --level 8 --orig-chars 1200 --format json
 
+# 檢查簡報結構（只讀不改）
+python skills/humanizing-slides/scripts/audit_slides.py --file deck.pptx
+
+# 比對改稿前後，列出消失的限定詞與數字
+python skills/humanizing-slides/scripts/audit_slides.py --file after.pptx --before before.pptx
+
 # 執行單元測試
 python tests/test_audit_text.py
+python tests/test_audit_slides.py
 ```
 
-腳本會先遮罩 YAML frontmatter、程式碼區塊、行內 code 與 URL，避免技術文件誤報。
+`audit_text.py` 會先遮罩 YAML frontmatter、程式碼區塊、行內 code 與 URL，避免技術文件誤報。
 
 ---
 
@@ -126,8 +150,15 @@ humanizing-ai-text/
 │   │   └── spectrum-profiles.md                 # 光譜 1-10、ADHD 5 規則、三階對照與反過頭紅線
 │   └── scripts/
 │       └── audit_text.py                        # 零依賴確定性稽核腳本
+├── skills/humanizing-slides/
+│   ├── SKILL.md                                 # 簡報去 AI 化：分工、頁面結構與流程
+│   ├── references/
+│   │   └── slide-rules.md                       # 各規則的改寫前後對照（虛構範例）
+│   └── scripts/
+│       └── audit_slides.py                      # 零依賴 .pptx 結構檢查與改稿前後比對
 ├── tests/
-│   └── test_audit_text.py                       # 8 項確定性單元測試
+│   ├── test_audit_text.py                       # 8 項確定性單元測試
+│   └── test_audit_slides.py                     # 17 項單元測試，現場產生虛構 .pptx
 ├── prompts/                                     # 給 Cursor / ChatGPT / Claude Web 使用的提示詞
 ├── docs/24-ai-cliches.md
 └── examples/database-incident.md
@@ -149,8 +180,8 @@ humanizing-ai-text/
 > 當使用者請你「安裝此專案」或「套用去 AI 化規範」時，請執行以下動作：
 > 1. **Antigravity 環境**：
 >    - 全域：將本倉庫 clone 至 `~/.gemini/config/plugins/humanizing-ai-text`。
->    - 專案級：clone 至 `.agents/plugins/humanizing-ai-text`（或僅複製 `skills/humanizing-ai-text/` 至 `.agents/skills/humanizing-ai-text/`，避免多包一層）。
-> 2. **Claude Code 環境**：推薦僅將 `skills/humanizing-ai-text/` 放至 `~/.claude/skills/humanizing-ai-text`（避免同時掃描根目錄與子目錄兩份 `SKILL.md`）。若本機已安裝 Antigravity，優先使用 Symlink 或 Windows Directory Junction 掛載 `~/.gemini/config/plugins/humanizing-ai-text/skills/humanizing-ai-text` → `~/.claude/skills/humanizing-ai-text`，維持單一真相來源。
+>    - 專案級：clone 至 `.agents/plugins/humanizing-ai-text`（或僅複製 `skills/` 底下需要的子資料夾至 `.agents/skills/`，避免多包一層）。
+> 2. **Claude Code 環境**：推薦僅將 `skills/humanizing-ai-text/` 放至 `~/.claude/skills/humanizing-ai-text`（避免同時掃描根目錄與子目錄兩份 `SKILL.md`）。若本機已安裝 Antigravity，優先使用 Symlink 或 Windows Directory Junction 掛載 `~/.gemini/config/plugins/humanizing-ai-text/skills/humanizing-ai-text` → `~/.claude/skills/humanizing-ai-text`，維持單一真相來源。要處理簡報時，`skills/humanizing-slides/` 用同樣方式掛載到 `~/.claude/skills/humanizing-slides`。
 > 3. **Cursor / Windsurf 環境**：讀取 `prompts/system-prompt.md`，附加至專案根目錄的 `.cursorrules` 或 `.windsurfrules`。
 > 4. **一般開發專案**：在專案根目錄建立 `.ai-rules/de-ai-spectrum.md`，並更新專案的全域規範文件（如 `AGENTS.md` 或 `CLAUDE.md`）。
 > 5. **回報確認**：完成後主動告訴使用者：「去 AI 化光譜 v2.0 已就緒。後續改稿時可隨時指定 `[Spectrum: 2]`（效率）、`[Spectrum: 5]`（平衡）或 `[Spectrum: 8]`（人味）。」
